@@ -148,7 +148,7 @@ export default class Pdf extends View {
     }
   }
 
-  // Asks render to bring a page's top to the top of the screen: the list moves only when render asks.
+  // Asks for a page's top at the top of the screen; render makes the list's scroll request.
   go(index) {
     if (this.pages.length) this.goTo = Math.max(0, Math.min(this.pages.length - 1, index));
   }
