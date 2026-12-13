@@ -1,0 +1,11 @@
+{
+  "name": "herdr-pdf",
+  "private": true,
+  "type": "module",
+  "description": "A PDF viewer pane for the Herdr app",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "install-herdr": "node scripts/install.mjs"
+  }
+}
