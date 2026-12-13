@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hash, pageHeights, pageWidth, parsePdfinfo, renderName, renderWidth, stepZoom, wanted } from "../mods/pdf/pages.js";
+import { hash, pageHeights, pageRange, pageWidth, parsePdfinfo, renderName, renderWidth, splitPages, stepZoom, wanted } from "../mods/pdf/pages.js";
 
 const INFO = `Pages:           3
 Page    1 size:  612 x 792 pts (letter)
@@ -53,4 +53,14 @@ test("hash is stable and eight hex digits; renderName joins stamp, width and pag
   assert.notEqual(hash("/a/b.pdf"), hash("/a/c.pdf"));
   assert.match(hash("/a/b.pdf"), /^[0-9a-f]{8}$/);
   assert.equal(renderName("1765-42", 700, 0), "1765-42-700-1.png");
+});
+
+test("splitPages cuts a page taller than the screen after one screenful, and keeps the total", () => {
+  assert.deepEqual(splitPages([100, 50], 80), [80, 32, 62, 0]);
+  assert.deepEqual(splitPages([100], 0), [112, 0]);
+});
+
+test("pageRange turns list items into pages", () => {
+  assert.deepEqual(pageRange({ start: 3, end: 6 }), { start: 1, end: 3 });
+  assert.deepEqual(pageRange({ start: 0, end: 1 }), { start: 0, end: 1 });
 });

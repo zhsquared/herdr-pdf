@@ -30,6 +30,23 @@ export function pageHeights(pages, width) {
   return pages.map(page => Math.round((width * page.h) / page.w));
 }
 
+/**
+ * Each page as two list items: its first screenful and the rest. scroll_to_item lines an item's bottom
+ * up with the screen's, so on the first item it brings the page's top to the top. A page no taller
+ * than the screen stays one item, with an empty second.
+ */
+export function splitPages(heights, viewport) {
+  return heights.flatMap(height => {
+    const full = height + GAP, first = viewport > 0 && full > viewport ? viewport : full;
+    return [first, full - first];
+  });
+}
+
+/** The pages a range of list items covers, two items to a page. */
+export function pageRange(items) {
+  return { start: items.start >> 1, end: (items.end + 1) >> 1 };
+}
+
 /** The pixel width to render at, rounded up to hundreds so a small resize keeps the renders. */
 export function renderWidth(width, scale) {
   return Math.ceil((width * scale) / 100) * 100;
