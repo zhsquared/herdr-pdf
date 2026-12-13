@@ -1,13 +1,14 @@
-// Clicks in the Files panel: a PDF opens in the PDF viewer, a text file in the tab's NeoVim, and a
-// right-click on Markdown offers Preview, its rendered view. The install copies this file into the
-// Files panel's copy (my-files) and writes VIEWERS and PREVIEWS.
+// Clicks in the Files panel: a PDF opens in the PDF viewer, a notebook in euporie, a text file in the
+// tab's NeoVim, and a right-click on Markdown offers Preview, its rendered view. The install copies
+// this file into the Files panel's copy (my-files) and writes VIEWERS, NOTEBOOKS and PREVIEWS.
 import { h_flex, v_flex, Popover } from "gpui-base";
 import { exec, focused, panes, run } from "herdr";
 
 const VIEWERS = { pdf: "pdf" };
+const NOTEBOOKS = { ipynb: "euporie-notebook" };
 const PREVIEWS = { md: "herdr-md", markdown: "herdr-md" };
 
-// The viewer pane opened for each file, so a second click focuses it.
+// The viewer or notebook pane opened for each file, so a second click focuses it.
 const opened = new Map();
 // The file whose right-click menu is open.
 let menu = null;
@@ -35,6 +36,37 @@ function openViewer(file, mod, cx) {
   });
 }
 
+/** Splits the focused pane with a new terminal running `argv`, and returns the new pane, or null. */
+async function splitWith(argv, cx) {
+  const before = new Set(panes().map(p => p.pane));
+  run("pane.split", { direction: "right", argv });
+  // A split's terminal keeps the size it started with until the layout next changes, so a full-screen
+  // program draws for the wrong size; moving the pane's border 1 px and back sends the pane's real size.
+  for (let i = 0; i < 20; i++) {
+    await cx.sleep(50);
+    const added = panes().find(p => p.terminal && !before.has(p.pane));
+    if (added) {
+      run("pane.resize", { pane: added.pane, direction: "left", px: 1 });
+      run("pane.resize", { pane: added.pane, direction: "right", px: 1 });
+      return added.pane;
+    }
+  }
+  return null;
+}
+
+/** Opens a notebook in a pane of its own beside the focused one, or focuses the one opened for it before. */
+function openNotebook(file, program, cx) {
+  const known = opened.get(file);
+  if (known && panes().some(p => p.pane === known)) {
+    run("pane.focus", { pane: known });
+    return;
+  }
+  cx.spawn(async cx => {
+    const pane = await splitWith([program, file], cx);
+    if (pane) opened.set(file, pane);
+  });
+}
+
 // `file` reads only the start of a file; an empty file counts as text.
 async function isText(file) {
   const r = await exec("file", ["-b", "--mime", "--", file]).catch(() => null);
@@ -57,29 +89,23 @@ async function openInNvim(file, tab, cx) {
   }
   // A socket left by a NeoVim that didn't exit cleanly would stop the new one from listening.
   await exec("rm", ["-f", socket]).catch(() => null);
-  const before = new Set(panes().map(p => p.pane));
-  run("pane.split", { direction: "right", argv: ["nvim", "--listen", socket, file] });
-  // A split's terminal keeps the size it started with until the layout next changes, so NeoVim
-  // draws for the wrong size; moving the pane's border 1 px and back sends the pane's real size.
-  for (let i = 0; i < 20; i++) {
-    await cx.sleep(50);
-    const added = panes().find(p => p.terminal && !before.has(p.pane));
-    if (added) {
-      run("pane.resize", { pane: added.pane, direction: "left", px: 1 });
-      run("pane.resize", { pane: added.pane, direction: "right", px: 1 });
-      return;
-    }
-  }
+  await splitWith(["nvim", "--listen", socket, file], cx);
 }
 
 /**
- * A click on a file: a viewer's file opens in its viewer, a text file in the tab's NeoVim, and a
- * binary file in the panel's own preview, `preview(cx)`. Returns false to leave the click to the panel.
+ * A click on a file: a viewer's file opens in its viewer, a notebook in euporie, a text file in the
+ * tab's NeoVim, and a binary file in the panel's own preview, `preview(cx)`. Returns false to leave
+ * the click to the panel.
  */
 export function openFile(file, cx, preview) {
   const mod = VIEWERS[extension(file)];
   if (mod) {
     openViewer(file, mod, cx);
+    return true;
+  }
+  const notebook = NOTEBOOKS[extension(file)];
+  if (notebook) {
+    openNotebook(file, notebook, cx);
     return true;
   }
   const tab = focused()?.tab;

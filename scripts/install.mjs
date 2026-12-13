@@ -1,7 +1,8 @@
 // Copies the mod into Herdr's mods folder, where Herdr reloads it; its render cache there is left alone.
 // Then the Files panel: its preview shows text read-only, so a copy of it (my-files) opens a click's PDF in
-// the PDF viewer and a text file in NeoVim, with Preview on Markdown's right-click; Herdr replaces its own
-// mods and layouts on every start, so the layout on screen, or a personal copy of it, points at the copy.
+// the PDF viewer, a notebook in euporie and a text file in NeoVim, with Preview on Markdown's right-click;
+// Herdr replaces its own mods and layouts on every start, so the layout on screen, or a personal copy of
+// it, points at the copy.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -30,6 +31,15 @@ function* nodes(node) {
   for (const value of Object.values(node)) yield* nodes(value);
 }
 
+const onPath = tool => {
+  try {
+    execFileSync('sh', ['-c', `command -v ${tool}`], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 function installMod() {
   const target = join(home, 'mods', 'pdf');
   mkdirSync(target, { recursive: true });
@@ -37,11 +47,7 @@ function installMod() {
     copyFileSync(join('mods/pdf', file), join(target, file));
   }
   for (const tool of ['pdfinfo', 'pdftoppm']) {
-    try {
-      execFileSync('sh', ['-c', `command -v ${tool}`], { stdio: 'ignore' });
-    } catch {
-      console.warn(`${tool} is missing: install poppler-utils (sudo apt install poppler-utils).`);
-    }
+    if (!onPath(tool)) console.warn(`${tool} is missing: install poppler-utils (sudo apt install poppler-utils).`);
   }
   console.log(`Installed the PDF pane in ${target}.`);
 }
@@ -55,10 +61,12 @@ function installFiles() {
   if (fresh) herdr('do', 'mod.clone', JSON.stringify({ name: 'files', as: FILES }));
 
   const viewers = { pdf: 'pdf' };
+  const notebooks = onPath('euporie-notebook') ? { ipynb: 'euporie-notebook' } : {};
   const previews = existsSync(join(home, 'mods', 'herdr-md')) ? { md: 'herdr-md', markdown: 'herdr-md' } : {};
   // viewers.js goes in before the edited main.js, which imports it.
   writeFileSync(join(copy, 'viewers.js'), readFileSync('files-panel/viewers.js', 'utf8')
     .replace(/^const VIEWERS = .*$/m, `const VIEWERS = ${JSON.stringify(viewers)};`)
+    .replace(/^const NOTEBOOKS = .*$/m, `const NOTEBOOKS = ${JSON.stringify(notebooks)};`)
     .replace(/^const PREVIEWS = .*$/m, `const PREVIEWS = ${JSON.stringify(previews)};`));
 
   if (fresh) {
@@ -96,8 +104,9 @@ function installFiles() {
     return;
   }
   writeFileSync(layoutFile, `${JSON.stringify(layout, null, 2)}\n`);
+  const notebook = Object.keys(notebooks).length ? ', notebooks in euporie' : '';
   const preview = Object.keys(previews).length ? `, and Preview on a right-click for ${Object.keys(previews).join(', ')}` : '';
-  console.log(`The Files panel in ${layoutFile} opens PDFs in the PDF viewer and text files in NeoVim${preview}.`);
+  console.log(`The Files panel in ${layoutFile} opens PDFs in the PDF viewer${notebook}, text files in NeoVim${preview}.`);
 }
 
 installMod();
