@@ -1,5 +1,6 @@
 {
   "place": "none",
   "focusable": true,
+  "link_handlers": [{ "kind": "file", "pattern": "(?i)\\.pdf$" }],
   "palette": [{ "title": "Open PDF…", "command": "pane.split", "args": { "direction": "right", "mod": "pdf" }, "words": "pdf document viewer" }]
 }
