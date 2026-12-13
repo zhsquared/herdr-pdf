@@ -1,7 +1,7 @@
 // Copies the mod into Herdr's mods folder, where Herdr reloads it; its render cache there is left alone.
-// Then the Files panel: its text preview can't show a PDF or render Markdown, and Herdr replaces its own
-// mods and layouts on every start, so a copy of it (my-files) sends those clicks to the viewers, and the
-// layout on screen, or a personal copy of it, points at the copy.
+// Then the Files panel: its preview shows text read-only, so a copy of it (my-files) opens a click's PDF in
+// the PDF viewer and a text file in NeoVim, with Preview on Markdown's right-click; Herdr replaces its own
+// mods and layouts on every start, so the layout on screen, or a personal copy of it, points at the copy.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,9 +13,13 @@ const SHIPPED_LAYOUTS = ['main', 'terminals', 'win98'];
 const FILES_EDITS = [
   ['import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props } from "herdr";',
     'import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props } from "herdr";\n' +
-    'import { openViewer } from "./viewers.js";'],
+    'import { openFile, withMenu } from "./viewers.js";'],
   ['.on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))',
-    '.on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : (!this.on && openViewer(under(this.root, path), cx)) || this.show(path, cx))'],
+    '.on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : (!this.on && openFile(under(this.root, path), cx, acx => this.show(path, acx))) || this.show(path, cx))'],
+  // The row becomes the trigger of its right-click menu: one edit opens the call, one closes it.
+  ['out.push(h_flex().id(`file-${path}`)',
+    'out.push(withMenu(!this.on && !entry.dir ? under(this.root, path) : null, t, h_flex().id(`file-${path}`)'],
+  ['.child(mark))));', '.child(mark)))));'],
 ];
 
 const herdr = (...args) => execFileSync('herdr-app', args, { encoding: 'utf8' });
@@ -43,17 +47,22 @@ function installMod() {
 }
 
 function installFiles() {
-  const copy = join(home, 'mods', FILES), fresh = !existsSync(copy);
+  const copy = join(home, 'mods', FILES), main = join(copy, 'main.js');
+  // Edits go into a fresh clone only, so a copy made with other edits is cloned again.
+  const stale = existsSync(main) && !FILES_EDITS.every(([, to]) => readFileSync(main, 'utf8').includes(to));
+  if (stale) rmSync(copy, { recursive: true, force: true });
+  const fresh = !existsSync(copy);
   if (fresh) herdr('do', 'mod.clone', JSON.stringify({ name: 'files', as: FILES }));
 
   const viewers = { pdf: 'pdf' };
-  if (existsSync(join(home, 'mods', 'herdr-md'))) Object.assign(viewers, { md: 'herdr-md', markdown: 'herdr-md' });
+  const previews = existsSync(join(home, 'mods', 'herdr-md')) ? { md: 'herdr-md', markdown: 'herdr-md' } : {};
   // viewers.js goes in before the edited main.js, which imports it.
   writeFileSync(join(copy, 'viewers.js'), readFileSync('files-panel/viewers.js', 'utf8')
-    .replace(/^const VIEWERS = .*$/m, `const VIEWERS = ${JSON.stringify(viewers)};`));
+    .replace(/^const VIEWERS = .*$/m, `const VIEWERS = ${JSON.stringify(viewers)};`)
+    .replace(/^const PREVIEWS = .*$/m, `const PREVIEWS = ${JSON.stringify(previews)};`));
 
   if (fresh) {
-    const file = join(copy, 'main.js');
+    const file = main;
     let code = readFileSync(file, 'utf8');
     for (const [from, to] of FILES_EDITS) {
       if (code.split(from).length !== 2) {
@@ -87,7 +96,8 @@ function installFiles() {
     return;
   }
   writeFileSync(layoutFile, `${JSON.stringify(layout, null, 2)}\n`);
-  console.log(`The Files panel in ${layoutFile} opens ${Object.keys(viewers).join(', ')} files in their viewers.`);
+  const preview = Object.keys(previews).length ? `, and Preview on a right-click for ${Object.keys(previews).join(', ')}` : '';
+  console.log(`The Files panel in ${layoutFile} opens PDFs in the PDF viewer and text files in NeoVim${preview}.`);
 }
 
 installMod();
