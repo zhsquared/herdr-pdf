@@ -1,8 +1,8 @@
-// A PDF in a pane (props.file). pdftoppm renders the pages near the screen into this mod's cache,
+// A PDF in a pane: props.file, or one chosen with the file picker. pdftoppm renders the pages near the screen into this mod's cache,
 // because image() reads only from Herdr's own folder.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, v_virtual_list, Scrollbar, VirtualListScrollHandle } from "gpui-base";
-import { exec, theme, props, settings, appHome, checking, nextCommand, watchFolder, window, panes, focused } from "herdr";
+import { exec, theme, props, settings, appHome, checking, nextCommand, watchFolder, window, panes, focused, pickFiles } from "herdr";
 import { GAP, MARGIN, hash, pageHeights, pageRange, pageWidth, parsePdfinfo, renderName, renderWidth, splitPages, stepZoom, wanted } from "./pages.js";
 
 const CACHE = "mods/pdf/.cache";
@@ -18,8 +18,7 @@ const KEYS = {
 
 export default class Pdf extends View {
   init(_props, cx) {
-    this.file = props()?.file ?? null;
-    this.dir = this.file ? `${CACHE}/${hash(this.file)}` : null;
+    this.file = null;
     this.pages = [];
     this.renders = new Map();
     this.busy = new Set();
@@ -29,14 +28,7 @@ export default class Pdf extends View {
     this.width = 0;
     this.scroll = VirtualListScrollHandle.new();
     this.handle = cx.focus_handle();
-    if (checking() || !this.file) return;
-    cx.spawn(async cx => {
-      // Renders of PDFs not opened for two weeks go.
-      await exec("find", [`${appHome()}/${CACHE}`, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-mtime", "+14", "-exec", "rm", "-rf", "{}", "+"]).catch(() => {});
-      await this.load();
-      cx.notify();
-      this.pump(cx);
-    });
+    if (checking()) return;
     cx.spawn(async cx => {
       for (;;) {
         const c = await nextCommand();
@@ -45,7 +37,35 @@ export default class Pdf extends View {
         else if (this.handle.is_focused() || panes().filter(p => p.mod === "pdf" && p.tab === focused()?.tab).length === 1) this.act(c, cx);
       }
     });
+    if (props()?.file) this.open(props().file, cx);
+    else this.choose(cx);
+  }
+
+  // Shows a file in this pane, and watches it for rebuilds.
+  open(file, cx) {
+    this.file = file;
+    this.dir = `${CACHE}/${hash(file)}`;
+    cx.spawn(async cx => {
+      // Renders of PDFs not opened for two weeks go.
+      await exec("find", [`${appHome()}/${CACHE}`, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-mtime", "+14", "-exec", "rm", "-rf", "{}", "+"]).catch(() => {});
+      await this.load();
+      cx.notify();
+      this.pump(cx);
+    });
     cx.spawn(async cx => this.watch(cx));
+  }
+
+  // The system file picker, for a pane opened without a file (Open PDF… in the command palette).
+  choose(cx) {
+    cx.spawn(async cx => {
+      try {
+        const files = await pickFiles({ prompt: "Open" });
+        if (files?.[0]) this.open(files[0], cx);
+      } catch (e) {
+        this.error = `The file picker failed: ${e?.message ?? e}`;
+      }
+      cx.notify();
+    });
   }
 
   // Reads the page sizes and the file's change stamp, and drops renders older than the last stamp.
@@ -220,8 +240,13 @@ export default class Pdf extends View {
           .child(this.button("pdf-out", "−", (_e, cx) => this.act("zoom-out", cx), t))
           .child(this.button("pdf-fit", `${Math.round(this.zoom * 100)}%`, (_e, cx) => this.act("fit", cx), t))
           .child(this.button("pdf-in", "+", (_e, cx) => this.act("zoom-in", cx), t))))
-      .child(this.error || !count
-        ? div().p(14).text_size(12).text_color(this.error ? t.ansi1 : t.dim).child(this.error ?? (this.file ? "Loading…" : "No file: open one with props.file"))
+      .child(!this.file
+        ? v_flex().p(14).gap(10).items_start().text_size(12).text_color(this.error ? t.ansi1 : t.dim)
+          .child(this.error ?? "No PDF open")
+          .child(div().id("pdf-choose").px(10).py(4).rounded(6).border_1().border_color(t.border).text_color(t.foreground).cursor_pointer()
+            .hover(s => s.bg(t.hover)).on_click((_e, cx) => this.choose(cx)).child("Open a PDF…"))
+        : this.error || !count
+        ? div().p(14).text_size(12).text_color(this.error ? t.ansi1 : t.dim).child(this.error ?? "Loading…")
         // The list needs a definite size, and the min_w box scrolls sideways when a page is wider than the pane.
         : div().flex_1().min_h(0).relative()
           .child(div().id("pdf-x").size_full().overflow_x_scrollbar()
