@@ -1,1 +1,5 @@
-{ "place": "none", "focusable": true }
+{
+  "place": "none",
+  "focusable": true,
+  "palette": [{ "title": "Open PDF…", "command": "pane.split", "args": { "direction": "right", "mod": "pdf" }, "words": "pdf document viewer" }]
+}
