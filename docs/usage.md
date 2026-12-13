@@ -4,13 +4,16 @@
 
 ## Open a PDF
 
-From a terminal (the path must be absolute):
+| From | Do | Terminal |
+|---|---|---|
+| The Files panel | Click the PDF | |
+| A terminal | Click a `.pdf` path it printed | |
+| Anywhere | Ctrl+Shift+P, then **Open PDF…**, then pick the file | |
+| A script | | `herdr-app do pane.split '{"direction":"right","mod":"pdf","props":{"file":"/full/path/to/file.pdf"}}'` |
 
-```bash
-herdr-app do pane.split '{"direction":"right","mod":"pdf","props":{"file":"/full/path/to/file.pdf"}}'
-```
+Each opens the PDF beside the pane you're in (from a terminal, beside that terminal). A second click on a PDF already opened from the Files panel goes to its pane. In a script, the path must be absolute, and `"direction":"down"` opens it below.
 
-It opens beside the focused pane; `"direction":"down"` opens it below.
+**Markdown:** with [herdr-md](https://github.com/ryanthedev/herdr-md) installed, a click on a `.md` file in the Files panel opens it rendered, the same way. Other files keep the Files panel's own preview.
 
 ## Read
 
@@ -44,5 +47,14 @@ Renders go to `~/.config/herdr-app/mods/pdf/.cache/`, one folder per PDF. A rebu
 
 ## Limits
 
-- PDFs on this computer only.
+- PDFs on this computer only. In a space on another machine, the Files panel keeps its own preview.
 - No text search or selection.
+
+## Undo the Files panel change
+
+```bash
+sed -i 's/"my-files"/"files"/' ~/.config/herdr-app/layouts/my-main.json
+rm -r ~/.config/herdr-app/mods/my-files
+```
+
+Remove the pane too: `rm -r ~/.config/herdr-app/mods/pdf`.
