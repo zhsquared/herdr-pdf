@@ -13,7 +13,7 @@ A PDF viewer pane for the [Herdr](https://herdr.dev) app. It shows every page fi
 
 ## Install
 
-Needs the Herdr app, poppler (`pdfinfo` and `pdftoppm`: `sudo apt install poppler-utils` on Ubuntu), and Node for the install script.
+Needs the Herdr app, poppler (`pdfinfo` and `pdftoppm`: `sudo apt install poppler-utils` on Ubuntu), Node for the install script, and NeoVim (`nvim` on the PATH) for the Files panel's text files.
 
 ```bash
 git clone https://github.com/zhsquared/herdr-pdf.git
@@ -24,15 +24,16 @@ npm run install-herdr
 The install, with Herdr running:
 
 1. Copies `mods/pdf/` to `~/.config/herdr-app/mods/pdf/`.
-2. Clones Herdr's Files panel to `my-files` (Herdr's `mod.clone`) and edits it so a click on a PDF opens this pane, and a click on Markdown opens [herdr-md](https://github.com/ryanthedev/herdr-md) if it's installed.
+2. Clones Herdr's Files panel to `my-files` (Herdr's `mod.clone`) and edits it: a click on a PDF opens this pane, a click on any other text file opens it in the tab's NeoVim, and a right-click on Markdown offers **Preview**, rendered by [herdr-md](https://github.com/ryanthedev/herdr-md) if it's installed.
 3. Points the layout on screen at `my-files`. A layout of Herdr's own (`main`) is first cloned to `my-main`, which Herdr switches to, because Herdr replaces its own layouts and mods on every start.
 
-Running it again updates the mod and keeps the copies.
+Running it again updates the mod and keeps the copies, cloning the Files panel again when its edits have changed.
 
 ## Status
 
 - **0.1:** the pane: pages, page number, zoom, keys, and refresh on rebuild. Tested on Herdr 0.1.21 on Linux.
 - **0.2:** opening PDFs from the Files panel, from paths clicked in terminals, and from the command palette; Markdown from the Files panel opens in herdr-md.
+- **0.3:** a text file from the Files panel opens in the tab's NeoVim (with [nvim-config](https://github.com/zhsquared/nvim-config), LazyVim's code features); Markdown's rendered view moves to **Preview** on a right-click.
 
 ## License
 
