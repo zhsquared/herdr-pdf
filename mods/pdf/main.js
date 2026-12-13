@@ -99,7 +99,8 @@ export default class Pdf extends View {
           continue;
         }
       }
-      if (window()?.visible === false) continue;
+      // A rebuild while the window is hidden is checked once it shows again.
+      while (window()?.visible === false) await cx.sleep(POLL_MS);
       let now = await this.stat();
       if (!now || now === this.stamp) continue;
       for (let tries = 0; tries < 40; tries++) {
