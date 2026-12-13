@@ -10,7 +10,7 @@
 | `mods/pdf/pages.js` | Pure helpers: reading `pdfinfo`, page sizes, render names, zoom steps |
 | `mods/pdf/link.js` | Opens `.pdf` paths clicked in terminals |
 | `mods/pdf/mod.json` | The mod's manifest: focusable, the link rule, the palette entry |
-| `files-panel/viewers.js` | Copied into the Files panel's copy: a PDF click to this pane, a text file's to the tab's NeoVim, and Markdown's right-click menu |
+| `files-panel/viewers.js` | Copied into the Files panel's copy: a PDF click to this pane, a notebook's to euporie, a text file's to the tab's NeoVim, and Markdown's right-click menu |
 | `test/pages.test.js` | Tests for `pages.js` |
 | `scripts/install.mjs` | Copies `mods/pdf/` into Herdr, makes the Files panel's copy, and points the layout at it |
 
@@ -33,5 +33,6 @@ Herdr's guide to mods is `~/.config/herdr-app/AGENTS.md`, with the API in `herdr
 - **During render:** the list's callback runs during render, where `cx.notify()` throws, so it hands the redraw to a task (`cx.spawn`). Scroll requests are made in `render`.
 - **The Files panel's copy:** the install clones Herdr's `files` mod to `my-files`, adds an import of `viewers.js`, sends the click on a file to `openFile` first, and makes each row the trigger of `withMenu`'s `Popover`, opened by the right button. Clicks only: the panel also calls `show()` to restore its last preview, which must not open panes. Edits go into a fresh clone, so the install clones again when the copy has other edits. After a Herdr update, delete `~/.config/herdr-app/mods/my-files` and run the install again to start from the new Files panel; if the lines it edits changed, it stops and names the line.
 - **A text file:** `file --mime` tells text from binary by the file's start (an empty file is text); binary goes to the panel's own preview. Each Herdr tab's NeoVim listens on `$XDG_RUNTIME_DIR/nvim-herdr-<tab>.sock`. A click sends `nvim --server <socket> --remote-expr`, which opens the file and answers with that NeoVim's terminal (`$HC_TERMINAL_ID`), to focus; `--remote` would start a hidden NeoVim when nothing listens. When none listens, a new pane runs `nvim --listen <socket> <file>`.
-- **A new pane's size:** in Herdr 0.1.21 a split's terminal keeps the size it started with until the layout next changes, so NeoVim would draw for the wrong size; moving the new pane's border 1 px and back sends its real size.
+- **A notebook:** a click splits the focused pane with `euporie-notebook <file>`, and the pane is remembered, so a second click focuses it. The install routes `.ipynb` only when `euporie-notebook` is on the PATH.
+- **A new pane's size:** in Herdr 0.1.21 a split's terminal keeps the size it started with until the layout next changes, so NeoVim or euporie would draw for the wrong size; `splitWith` moves the new pane's border 1 px and back, which sends its real size.
 - **Refresh:** `watchFolder` on the PDF's folder, falling back to polling. After a change, the pane waits until `stat` holds still for half a second, then reloads.
