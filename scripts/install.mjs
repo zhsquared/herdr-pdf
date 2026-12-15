@@ -20,6 +20,13 @@ const FILES_EDITS = [
   ['out.push(h_flex().id(`file-${path}`)',
     'out.push(withMenu(!this.on && !entry.dir ? under(this.root, path) : null, t, h_flex().id(`file-${path}`)'],
   ['.child(mark))));', '.child(mark)))));'],
+  // A pane that isn't a terminal (a PDF, Tasks) has no folder, and the panel would jump to the space's
+  // folder, so it keeps the folder a terminal in that space last gave it.
+  ['function location() {', 'const lastFolder = new Map();\n\nfunction location() {'],
+  ['  return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };',
+    '  const live = pane?.cwd || f?.cwd;\n' +
+    '  if (live) lastFolder.set(space?.id, { cwd: live, on });\n' +
+    '  return { ...(live ? { cwd: live, on } : lastFolder.get(space?.id) ?? { cwd: space?.folder, on }), space: space?.id };'],
 ];
 
 const herdr = (...args) => execFileSync('herdr-app', args, { encoding: 'utf8' });

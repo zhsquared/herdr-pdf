@@ -20,6 +20,8 @@ Each opens the PDF beside the pane you're in (from a terminal, beside that termi
 | Text: code, Markdown, notes | Opens in the tab's NeoVim, in a pane beside the focused one. The next file opens in the same NeoVim, as another tab along its top. | Markdown: **Preview**, rendered by [herdr-md](https://github.com/ryanthedev/herdr-md) if it's installed | `nvim <file>`; Preview: `herdr-app do pane.split '{"direction":"right","mod":"herdr-md","props":{"file":"/full/path/to/file.md"}}'` |
 | Anything else, such as an image or an archive | The Files panel's own preview: "Binary file · no text preview" | | |
 
+The panel shows the focused terminal's folder. Focusing a pane that isn't a terminal, such as a PDF, leaves it on the folder a terminal in that space last gave it, rather than the space's own folder; right after Herdr or the panel reloads, it uses the space's folder until a terminal there has the focus.
+
 NeoVim must be on the PATH (`~/.local/bin/nvim`). Each Herdr tab has its own NeoVim; closing its pane or the tab ends it, so save first (Ctrl+S with [nvim-config](https://github.com/zhsquared/nvim-config)).
 
 ## Read
